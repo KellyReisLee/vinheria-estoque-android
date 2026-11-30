@@ -32,6 +32,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.input.KeyboardType
 import java.text.NumberFormat
 import java.util.Locale
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.Alignment
 
 class MainActivity : ComponentActivity() {
 
@@ -88,22 +93,61 @@ fun TelaEstoque(viewModel: ProdutoViewModel, modifier: Modifier = Modifier) {
         }
 
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(produtos) { produto ->
-                CartaoProduto(produto)
+            items(produtos, key = { it.id }) { produto ->
+                CartaoProduto(produto, viewModel)
             }
         }
     }
 }
 
-// O cartão de UM produto
+// O cartão de UM produto, com os botões de Update (+ / −) e Delete (Excluir)
 @Composable
-fun CartaoProduto(produto: Produto) {
+fun CartaoProduto(produto: Produto, viewModel: ProdutoViewModel) {
+    // Memória: a janela "Tem certeza?" está aberta?
+    var confirmarExclusao by remember { mutableStateOf(false) }
+
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(12.dp)) {
             Text(produto.nome, style = MaterialTheme.typography.titleMedium)
             Text("${produto.tipo} · ${produto.origem ?: "-"}")
             Text("${formatarPreco(produto.preco)} · Estoque: ${produto.estoque}")
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                // U - UPDATE: saída de 1 unidade (venda)
+                OutlinedButton(onClick = { viewModel.mudarEstoque(produto, -1) }) {
+                    Text("−")
+                }
+                // U - UPDATE: entrada de 1 unidade (reposição)
+                OutlinedButton(onClick = { viewModel.mudarEstoque(produto, +1) }) {
+                    Text("+")
+                }
+                // D - DELETE: pede confirmação antes de apagar
+                TextButton(onClick = { confirmarExclusao = true }) {
+                    Text("Excluir", color = MaterialTheme.colorScheme.error)
+                }
+            }
         }
+    }
+
+    // Janela de confirmação da exclusão
+    if (confirmarExclusao) {
+        AlertDialog(
+            onDismissRequest = { confirmarExclusao = false },
+            title = { Text("Excluir produto") },
+            text = { Text("Deseja excluir \"${produto.nome}\" do estoque?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.excluir(produto)
+                    confirmarExclusao = false
+                }) { Text("Excluir") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmarExclusao = false }) { Text("Cancelar") }
+            }
+        )
     }
 }
 
